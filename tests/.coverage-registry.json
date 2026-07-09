@@ -20,14 +20,14 @@
     "render-surface": "tui"
   },
   "counts": {
-    "total": 416,
+    "total": 424,
     "enumeratedByClass": {
       "function": 201,
-      "audit": 70,
+      "audit": 73,
       "scope": 9,
       "stage": 32,
       "hook": 11,
-      "subcommand": 86,
+      "subcommand": 91,
       "render-surface": 7
     },
     "coveredByClass": {
@@ -36,7 +36,7 @@
       "scope": 9,
       "stage": 8,
       "hook": 10,
-      "subcommand": 73,
+      "subcommand": 78,
       "render-surface": 7
     }
   },
@@ -189,6 +189,27 @@
     {
       "unitClass": "audit",
       "unitId": "HUMAN_TURN",
+      "minMechanism": "none",
+      "coveredBy": [],
+      "status": "UNCOVERED"
+    },
+    {
+      "unitClass": "audit",
+      "unitId": "LOOP_PARKED",
+      "minMechanism": "none",
+      "coveredBy": [],
+      "status": "UNCOVERED"
+    },
+    {
+      "unitClass": "audit",
+      "unitId": "LOOP_RUN_STARTED",
+      "minMechanism": "none",
+      "coveredBy": [],
+      "status": "UNCOVERED"
+    },
+    {
+      "unitClass": "audit",
+      "unitId": "LOOP_SESSION_COMPLETED",
       "minMechanism": "none",
       "coveredBy": [],
       "status": "UNCOVERED"
@@ -3953,6 +3974,66 @@
       "coveredBy": [
         {
           "file": "tests/unit/t31.test.ts",
+          "mechanism": "cli"
+        }
+      ],
+      "status": "covered"
+    },
+    {
+      "unitClass": "subcommand",
+      "unitId": "aidlc-loop attach",
+      "minMechanism": "cli",
+      "coveredBy": [
+        {
+          "file": "tests/unit/t208-loop-cli.test.ts",
+          "mechanism": "cli"
+        }
+      ],
+      "status": "covered"
+    },
+    {
+      "unitClass": "subcommand",
+      "unitId": "aidlc-loop inbox",
+      "minMechanism": "cli",
+      "coveredBy": [
+        {
+          "file": "tests/unit/t208-loop-cli.test.ts",
+          "mechanism": "cli"
+        }
+      ],
+      "status": "covered"
+    },
+    {
+      "unitClass": "subcommand",
+      "unitId": "aidlc-loop log",
+      "minMechanism": "cli",
+      "coveredBy": [
+        {
+          "file": "tests/unit/t208-loop-cli.test.ts",
+          "mechanism": "cli"
+        }
+      ],
+      "status": "covered"
+    },
+    {
+      "unitClass": "subcommand",
+      "unitId": "aidlc-loop run",
+      "minMechanism": "cli",
+      "coveredBy": [
+        {
+          "file": "tests/unit/t208-loop-cli.test.ts",
+          "mechanism": "cli"
+        }
+      ],
+      "status": "covered"
+    },
+    {
+      "unitClass": "subcommand",
+      "unitId": "aidlc-loop status",
+      "minMechanism": "cli",
+      "coveredBy": [
+        {
+          "file": "tests/unit/t208-loop-cli.test.ts",
           "mechanism": "cli"
         }
       ],

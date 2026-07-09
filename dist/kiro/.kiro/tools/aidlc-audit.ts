@@ -15,7 +15,7 @@ import {
   worktreePath,
 } from "./aidlc-lib.ts";
 
-// --- Canonical event types (70) ---
+// --- Canonical event types (73) ---
 // See docs/reference/12-state-machine.md for the state transitions that emit each event.
 
 const VALID_EVENT_TYPES = new Set([
@@ -120,6 +120,13 @@ const VALID_EVENT_TYPES = new Set([
   "SWARM_BATON_RETURNED",
   "SWARM_COMPLETED",
   "SWARM_DEGRADED",
+  // Loop runner ledger — emitted by aidlc-loop-driver.ts (the outside-harness
+  // asynchronous execution layer). Every drive ends in one LOOP_PARKED carrying
+  // the final ParkReason + run totals; each headless session in between emits
+  // one LOOP_SESSION_COMPLETED with its cost. See audit-format.md.
+  "LOOP_RUN_STARTED",
+  "LOOP_SESSION_COMPLETED",
+  "LOOP_PARKED",
 ]);
 
 // --- Event type to human-readable heading ---
@@ -195,6 +202,9 @@ const EVENT_HEADINGS: Record<string, string> = {
   SWARM_BATON_RETURNED: "Swarm Baton Returned",
   SWARM_COMPLETED: "Swarm Completed",
   SWARM_DEGRADED: "Swarm Degraded",
+  LOOP_RUN_STARTED: "Loop Run Started",
+  LOOP_SESSION_COMPLETED: "Loop Session Completed",
+  LOOP_PARKED: "Loop Parked",
 };
 
 // --- Helpers ---

@@ -339,6 +339,9 @@ Pre-registered for v0.6.0 in milestone 2. All six swarm events now emit from the
 | `SWARM_BATON_RETURNED` | `tools/aidlc-swarm.ts` | A swarm Unit returned the baton to the conductor for orchestrator-mediated coordination |
 | `SWARM_COMPLETED` | `tools/aidlc-swarm.ts` | All Units in the batch finished (converged or failed); batch closed |
 | `SWARM_DEGRADED` | `tools/aidlc-swarm.ts` | `AIDLC_USE_SWARM=1` was requested but the Workflow tool was unavailable; the conductor ran the subagent floor |
+| `LOOP_RUN_STARTED` | `tools/aidlc-loop-driver.ts` | `aidlc-loop run` began driving this intent (attached window opened, or a detached cycle loop started) |
+| `LOOP_SESSION_COMPLETED` | `tools/aidlc-loop-driver.ts` | One detached headless session finished (carries the session's cost) |
+| `LOOP_PARKED` | `tools/aidlc-loop-driver.ts` | The drive stopped: a human is owed a decision, a budget tripped, the run stalled, or the workflow finished |
 
 Every event in the taxonomy is either backed by a real emitter or marked `Reserved (v0.4.0 PR N)` / `Reserved (v0.5.0 PR N)` / `Reserved (v0.6.0 PR N)` for a pre-registered upcoming consumer. The drift test enforces both halves — the `Reserved` early-skip applies only while the cell literally contains "Reserved"; consumer PRs replace it with the real emitter file path in the same commit they ship the emit call.
 

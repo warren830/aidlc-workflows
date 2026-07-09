@@ -8,7 +8,7 @@
 
 All event names follow `SUBJECT_PAST_VERB` — every event answers "what happened?"
 
-## Event Registry (70 events, 18 categories)
+## Event Registry (73 events, 19 categories)
 
 ### Workflow Lifecycle (4 events)
 
@@ -188,6 +188,16 @@ All six swarm events emit from the swarm referee `aidlc-swarm.ts` — the determ
 | `SWARM_BATON_RETURNED` | A swarm Unit returned the baton to the conductor for orchestrator-mediated coordination | Timestamp, Batch number, Unit name, Reason | `tools/aidlc-swarm.ts` |
 | `SWARM_COMPLETED` | All Units in the batch finished (converged or failed); batch closed | Timestamp, Batch number, Converged count, Failed count | `tools/aidlc-swarm.ts` |
 | `SWARM_DEGRADED` | `AIDLC_USE_SWARM=1` was requested but the Workflow tool was unavailable, so the conductor ran the subagent floor (loud-degrade) | Timestamp, Batch number, Requested driver, Fallback driver | `tools/aidlc-swarm.ts` |
+
+### Loop Runner (3 events)
+
+All three emit from `tools/aidlc-loop-driver.ts` — the outside-harness asynchronous execution layer (`aidlc-loop`). The runner is an engine client: it opens sessions and watches the park sources, so its ledger appends to the intent's existing audit shard like every other trail. Every drive ends in exactly one `LOOP_PARKED` carrying the final park cause and run totals; detached cycles each emit one `LOOP_SESSION_COMPLETED` with the session's cost.
+
+| Event | When | Fields | Emitter |
+| --- | --- | --- | --- |
+| `LOOP_RUN_STARTED` | `aidlc-loop run` began driving this intent (attached window opened, or a detached cycle loop started) | Timestamp, Intent, Mode, plus mode-specific bounds (Max sessions / Max cost USD) or window info | `tools/aidlc-loop-driver.ts` |
+| `LOOP_SESSION_COMPLETED` | One detached headless session finished | Timestamp, Intent, Session, Cost USD, Exit code | `tools/aidlc-loop-driver.ts` |
+| `LOOP_PARKED` | The drive stopped — a human is owed a decision (gate/question), a budget tripped, the run stalled, or the workflow finished | Timestamp, Intent, Mode, Reason, Stage, Detail, plus detached totals (Sessions / Cost USD) | `tools/aidlc-loop-driver.ts` |
 
 ## Hook-Generated Format
 
