@@ -1,6 +1,14 @@
 # Changelog
 All notable changes to this project will be documented in this file.
 
+## [2.6.3] - 2026-08-14
+
+Review receipt invalidation is now recoverable without weakening normal review budgets. When a terminal receipt is voided by a later write to a declared artifact, the review logger permits one deterministic recovery pass at the next ordinal and reports stale, retry, and recovery-spent states directly instead of sending the conductor through the circular guidance seen in #755 and #742. **Upgrade:** refresh `dist/<harness>/` in your project.
+
+* A terminal receipt invalidated by a later `produces[]` write gets exactly one recovery review request, including advisory stages and exhausted adversarial loops.
+* Completion, retry, and recovery-spent refusals now distinguish an invalidated receipt from a review that never ran and direct the final decision back to the human gate.
+* Intact receipts retain their existing advisory single-pass and adversarial iteration budgets; ordinary over-budget requests are still refused.
+
 ## [2.6.2] - 2026-08-13
 
 Follow-up fixes to the 2.6.1 design-output restructure (review items from #711). No artifact or stage-graph changes — this is a correctness/consistency patch. **Upgrade:** re-copy your `dist/<harness>/` shell into the project.

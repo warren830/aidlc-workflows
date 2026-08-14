@@ -1811,7 +1811,12 @@ function verifyReviewerPrecondition(
   const reviewedUnits = new Set(receipts.unitVerdicts.keys());
 
   if (!perUnit) {
-    if (!sawStageReview) reviewerPreconditionError(stage.slug, reviewer);
+    if (!sawStageReview) {
+      if (receipts.stageStale) {
+        staleReviewPreconditionError(stage.slug, reviewer);
+      }
+      reviewerPreconditionError(stage.slug, reviewer);
+    }
     return;
   }
 
@@ -1844,14 +1849,44 @@ function verifyReviewerPrecondition(
 
   const missing = reviewUnits.filter((u) => !reviewedUnits.has(u));
   if (missing.length > 0) {
+    const stale = missing.filter((unit) => receipts.unitStale.has(unit));
+    const neverReviewed = missing.filter((unit) => !receipts.unitStale.has(unit));
+    const recoveryGuidance =
+      stale.length > 0
+        ? `For the invalidated units, run one recovery review pass with ` +
+          `\`aidlc-log.ts review --stage ${stage.slug} --unit <unit> --reviewer ` +
+          `${reviewer} --iteration <next ordinal>\`, then record the verdict with ` +
+          `the same command plus \`--verdict <READY|NOT-READY>\`. After that ` +
+          `receipt, stop editing produces[] artifacts. If the recovery pass was ` +
+          `already spent, present the situation to the human at the approval gate; ` +
+          `a human Request Changes decision resets the review attempt. Do not ` +
+          `record a rejection on the human's behalf.`
+        : `The reviewer fires once per unit; record each never-reviewed unit with ` +
+          `\`aidlc-log.ts review --stage ${stage.slug} --unit <unit> --reviewer ` +
+          `${reviewer} --iteration <next ordinal>\`, then record its verdict before approving.`;
     error(
       `Refusing to complete "${stage.slug}": it declares a reviewer (${reviewer}) but ` +
         `${missing.length} of ${reviewUnits.length} applicable units have no fresh recorded ` +
-        `review (${missing.join(", ")}). The reviewer fires once per unit; record ` +
-        `each with \`aidlc-log.ts review --stage ${stage.slug} --unit <unit> --reviewer ` +
-        `${reviewer} --verdict <READY|NOT-READY>\` before approving.`
+        `review (${missing.join(", ")}). Invalidated receipts: ` +
+        `${stale.length > 0 ? stale.join(", ") : "none"}. Never reviewed: ` +
+        `${neverReviewed.length > 0 ? neverReviewed.join(", ") : "none"}. ` +
+        recoveryGuidance
     );
   }
+}
+
+function staleReviewPreconditionError(slug: string, reviewer: string): never {
+  error(
+    `Refusing to complete "${slug}": its terminal review receipt from ${reviewer} ` +
+      `was invalidated by a later write to a declared produces[] artifact. Run ` +
+      `one recovery review pass with \`aidlc-log.ts review --stage ${slug} ` +
+      `--reviewer ${reviewer} --iteration <next ordinal>\`, then record the verdict ` +
+      `with the same command plus \`--verdict <READY|NOT-READY>\`. After that ` +
+      `receipt, stop editing produces[] artifacts. If the recovery pass was already ` +
+      `spent, present the situation to the human at the approval gate; a human ` +
+      `Request Changes decision resets the review attempt. Do not record a rejection ` +
+      `on the human's behalf.`
+  );
 }
 
 function reviewerPreconditionError(slug: string, reviewer: string): never {

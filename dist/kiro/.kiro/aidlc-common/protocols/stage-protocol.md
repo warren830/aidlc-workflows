@@ -1179,7 +1179,9 @@ Everything else in this section is silent. Nothing is said about invoking, handi
 
    The recorded receipt is TERMINAL whenever no further review pass follows it: do not write to any `produces[]` artifact between recording it and gate approval (a later write invalidates the receipt and the engine refuses the gate). A verdict may arrive with optional suggestions riding along; do NOT apply them - quote them verbatim in the completion summary for the human to weigh at the gate. A suggestion is gate input, not a defect (step 2: it is not grounds for NOT-READY, so it is not grounds for editing past the terminal receipt either). Riding suggestions also never change the gate itself: keep the §1 approval question's standard option order (Approve first, Request Changes second) - do not present Request Changes as the recommended or first option because a suggestion exists. On harnesses with PreToolUse enforcement the review-freeze hook refuses such a write deterministically (`REVIEW_FREEZE_BLOCKED`); a recorded gate rejection lifts the freeze for the revision path.
 
-   **On an `advisory` review, both verdicts are terminal here.** Do not re-invoke the lead or the reviewer (the engine refuses a REVIEW_REQUESTED beyond the single pass); proceed to §13, then present the approval gate with the reviewer's findings quoted verbatim - severity, location, and recommendation - as decision support: "The reviewer flagged N findings for your review before approving." The human triages; a Request Changes at the gate is how an advisory finding becomes a revision.
+   If a write still invalidates the receipt, request exactly one recovery review at the next ordinal, record that verdict, and then stop editing `produces[]` artifacts.
+
+   **On an `advisory` review, both verdicts are terminal here.** Do not re-invoke the lead or the reviewer during normal flow; proceed to section 13, then present the approval gate with the reviewer's findings quoted verbatim - severity, location, and recommendation - as decision support: "The reviewer flagged N findings for your review before approving." The human triages; a Request Changes at the gate is how an advisory finding becomes a revision. If a `produces[]` artifact was written after the terminal receipt and voided it, the engine permits exactly one recovery request at the next ordinal; record its verdict, then stop editing `produces[]` artifacts.
 
    **On an `adversarial` review**, branch on the verdict:
    - **READY** → the receipt is terminal (above); proceed to §13 learnings ritual then the approval gate
@@ -1205,7 +1207,9 @@ re-presented gate).
 > `REVIEW_COMPLETED` from that reviewer. Per-unit stages require one receipt for
 > every applicable unit. A workflow restart, relevant jump, gate rejection, or
 > later write to a declared stage artifact invalidates older receipts (per-unit
-> writes invalidate only that unit). Only a `READY` or `NOT-READY` verdict is
+> writes invalidate only that unit). After such a write, the engine permits
+> exactly one recovery review request at the next ordinal; record its verdict
+> and stop editing `produces[]` artifacts. Only a `READY` or `NOT-READY` verdict is
 > terminal. The precondition is hard on the review having happened and soft on
 > its verdict: a NOT-READY verdict after the iteration cap still reaches the
 > human gate. Autonomous Construction is not exempt; swarm

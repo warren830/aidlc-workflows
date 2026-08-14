@@ -970,7 +970,10 @@ omits the reviewer block entirely and the stage runs reviewless.
 
 The iteration budget is engine-enforced: `aidlc-log.ts review` refuses a
 `REVIEW_REQUESTED` whose `--iteration` exceeds the stage's effective budget, so
-a conductor that loses count cannot run unbounded review passes. The reviewer
+a conductor that loses count cannot run unbounded review passes. The only
+exception is a terminal receipt invalidated by a later `produces[]` write: the
+engine permits exactly one recovery request at the next ordinal, keeping the
+recovery bounded. The reviewer
 never blocks — the human always has final say at the gate — and does not fire
 for stages without a `reviewer` field. See the `reviewer` /
 `reviewer_max_iterations` / `review_class` frontmatter fields in

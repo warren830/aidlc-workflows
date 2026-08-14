@@ -3376,10 +3376,15 @@ export interface FreshReviewReceipts {
    *  writes (only the floor resets it) - per-unit freshness lives in
    *  unitVerdicts. */
   stageVerdict: ReviewVerdict | null;
+  /** A terminal stage-level receipt existed in the current attempt but was
+   *  invalidated by a later declared-artifact write or fingerprint mismatch. */
+  stageStale: boolean;
   /** Last fresh verdict per unit. A later write to that unit's declared
    *  artifacts deletes the entry; an ambiguous matching path fails closed by
    *  clearing every unit entry. */
   unitVerdicts: Map<string, ReviewVerdict>;
+  /** Units whose terminal receipt was invalidated in the current attempt. */
+  unitStale: Set<string>;
   stageIteration: number | null;
   unitIterations: Map<string, number>;
   stagePending: PendingReviewProgress | null;
@@ -3581,7 +3586,9 @@ export function freshReviewReceipts(
 ): FreshReviewReceipts {
   const empty: FreshReviewReceipts = {
     stageVerdict: null,
+    stageStale: false,
     unitVerdicts: new Map(),
+    unitStale: new Set(),
     stageIteration: null,
     unitIterations: new Map(),
     stagePending: null,
@@ -3641,6 +3648,7 @@ export function freshReviewReceipts(
   // an ambiguous matching path fails closed by clearing every unit receipt.
   const recordedRepos = new Set(intentRepos(projectDir));
   const unitVerdicts = new Map<string, ReviewVerdict>();
+  const unitStale = new Set<string>();
   const unitIterations = new Map<string, number>();
   const unitPending = new Map<string, PendingReviewProgress>();
   const pendingRequests = new Map<
@@ -3648,6 +3656,7 @@ export function freshReviewReceipts(
     { unit: string | undefined; iteration: number }
   >();
   let stageVerdict: ReviewVerdict | null = null;
+  let stageStale = false;
   let stageIteration: number | null = null;
   let stagePending: PendingReviewProgress | null = null;
   for (let i = floorIdx + 1; i < events.length; i++) {
@@ -3658,13 +3667,15 @@ export function freshReviewReceipts(
       const targetUnit = producesArtifactUnit(stage, file, recordedRepos);
       if (targetUnit === undefined) continue;
       if (!perUnit) {
+        if (stageVerdict !== null) stageStale = true;
         stageVerdict = null;
         stageIteration = null;
       } else if (targetUnit === null) {
+        for (const unit of unitVerdicts.keys()) unitStale.add(unit);
         unitVerdicts.clear();
         unitIterations.clear();
       } else {
-        unitVerdicts.delete(targetUnit);
+        if (unitVerdicts.delete(targetUnit)) unitStale.add(targetUnit);
         unitIterations.delete(targetUnit);
       }
       continue;
@@ -3724,14 +3735,23 @@ export function freshReviewReceipts(
       }
       continue;
     }
-    if (!fingerprintMatches) continue;
+    if (!fingerprintMatches) {
+      if (fingerprintUsable) {
+        if (unit) unitStale.add(unit);
+        else stageStale = true;
+      }
+      continue;
+    }
     stageVerdict = terminalVerdict;
     stageIteration = iteration;
     stagePending = null;
     if (unit) {
       unitVerdicts.set(unit, terminalVerdict);
+      unitStale.delete(unit);
       unitIterations.set(unit, iteration);
       unitPending.delete(unit);
+    } else {
+      stageStale = false;
     }
   }
 
@@ -3752,7 +3772,9 @@ export function freshReviewReceipts(
 
   return {
     stageVerdict,
+    stageStale,
     unitVerdicts,
+    unitStale,
     stageIteration,
     unitIterations,
     stagePending,

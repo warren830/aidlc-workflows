@@ -17,6 +17,7 @@ import {
   emitError,
   errorMessage,
   extractMarkdownSection,
+  freshReviewReceipts,
   getField,
   holdsAuditLock,
   humanActedSinceLastAnswer,
@@ -37,6 +38,7 @@ import {
   toPosix,
   withAuditLock,
 } from "./aidlc-lib.js";
+import type { ReviewClass } from "./aidlc-lib.js";
 
 // Resolve the project dir AND assert that an active workflow exists before any
 // audit emit. WHY: aidlc-log is orchestrator-called per-question and threads no
@@ -679,6 +681,18 @@ function reviewBudgetMessage(stage: string, ordinal: number, budget: number): st
   );
 }
 
+function reviewRecoverySpentMessage(stage: string): string {
+  return (
+    `Refusing REVIEW_REQUESTED for "${stage}": the one stale-receipt recovery ` +
+    "review pass was already spent, and its receipt was invalidated again by " +
+    "another later write to a declared produces[] artifact. Stop editing " +
+    "produces[] artifacts after a review receipt and present this refusal to " +
+    "the human at the approval gate. Only a human Request Changes decision " +
+    "(GATE_REJECTED) resets the review attempt; do not record that rejection " +
+    "on the human's behalf."
+  );
+}
+
 class ReviewRefusal extends Error {}
 
 function refuseReview(message: string): never {
@@ -735,7 +749,34 @@ function handleReview(args: string[]): void {
       fields.Workflow,
       autonomousCandidate,
     );
-    return { state, node, attempt, autonomousCandidate };
+    const declared = node.review_class ?? "adversarial";
+    let reviewClass: ReviewClass | null = null;
+    let budget: number | null = null;
+    if (autonomousCandidate && attempt.boltStarted) {
+      reviewClass = declared;
+      budget =
+        reviewClass === "advisory"
+          ? 1
+          : node.reviewer_max_iterations ?? 2;
+    } else {
+      try {
+        reviewClass = resolveReviewClass(
+          declared,
+          getField(state, "Scope") ?? "",
+          state,
+        );
+        if (reviewClass === "none") budget = 0;
+        else if (reviewClass === "advisory") budget = 1;
+        else budget = node.reviewer_max_iterations ?? 2;
+      } catch {
+        // Class resolution fails open; ordinal enforcement remains active.
+      }
+    }
+    const receipts =
+      reviewClass === null
+        ? null
+        : freshReviewReceipts(pd, state, node, { reviewClass });
+    return { state, node, attempt, budget, receipts };
   };
 
   // REVIEW_REQUESTED owns its ordinal: require a positive integer, count prior
@@ -748,11 +789,29 @@ function handleReview(args: string[]): void {
     const iteration = Number(flags.iteration);
     fields.Iteration = flags.iteration;
     let retried = false;
+    let recovery: "stale-receipt" | undefined;
     try {
       withAuditLock(pd, () => {
-        const { state, node, attempt, autonomousCandidate } = loadContext();
+        const { attempt, budget, receipts } = loadContext();
+        const expected = attempt.requestCount + 1;
+        const scopeStale =
+          fields.Workflow === undefined &&
+          receipts !== null &&
+          (flags.unit
+            ? receipts.unitStale.has(flags.unit)
+            : receipts.stageStale);
         if (retryPending) {
           if (!attempt.pendingIterations.has(iteration)) {
+            if (scopeStale) {
+              const unitArg = flags.unit ? ` --unit "${flags.unit}"` : "";
+              refuseReview(
+                `Refusing review retry for "${flags.stage}": the prior review ` +
+                  "completed, but its receipt was invalidated by a later artifact " +
+                  "write, so no unmatched request remains. Start the one recovery " +
+                  `pass with \`aidlc-log.ts review --stage "${flags.stage}" ` +
+                  `--reviewer "${flags.reviewer}"${unitArg} --iteration ${expected}\`.`,
+              );
+            }
             refuseReview(
               `Refusing review retry for "${flags.stage}": no unmatched ` +
                 `REVIEW_REQUESTED iteration ${iteration} exists in the current audit attempt.`,
@@ -763,32 +822,21 @@ function handleReview(args: string[]): void {
           retried = true;
           return;
         }
-        const expected = attempt.requestCount + 1;
-        const declared = node.review_class ?? "adversarial";
-        let budget: number | null = null;
-        if (autonomousCandidate && attempt.boltStarted) {
-          budget =
-            declared === "advisory"
-              ? 1
-              : node.reviewer_max_iterations ?? 2;
-        } else {
-          try {
-            const effective = resolveReviewClass(
-              declared,
-              getField(state, "Scope") ?? "",
-              state,
-            );
-            if (effective === "none") budget = 0;
-            else if (effective === "advisory") budget = 1;
-            else budget = node.reviewer_max_iterations ?? 2;
-          } catch {
-            // Class resolution fails open; ordinal enforcement remains active.
+        const recoveryEligible =
+          budget !== null &&
+          scopeStale &&
+          attempt.pendingIterations.size === 0 &&
+          expected === budget + 1;
+        if (!recoveryEligible && budget !== null && iteration > budget) {
+          if (scopeStale && expected > budget + 1) {
+            refuseReview(reviewRecoverySpentMessage(flags.stage));
           }
-        }
-        if (budget !== null && iteration > budget) {
           refuseReview(reviewBudgetMessage(flags.stage, iteration, budget));
         }
-        if (budget !== null && expected > budget) {
+        if (!recoveryEligible && budget !== null && expected > budget) {
+          if (scopeStale && expected > budget + 1) {
+            refuseReview(reviewRecoverySpentMessage(flags.stage));
+          }
           refuseReview(reviewBudgetMessage(flags.stage, expected, budget));
         }
         if (iteration !== expected) {
@@ -796,6 +844,10 @@ function handleReview(args: string[]): void {
             `Refusing REVIEW_REQUESTED for "${flags.stage}": iteration ${iteration} ` +
               `is out of sequence; expected ${expected} from the current audit attempt.`,
           );
+        }
+        if (recoveryEligible) {
+          fields.Recovery = "stale-receipt";
+          recovery = "stale-receipt";
         }
         emitAudit(pd, "REVIEW_REQUESTED", fields, intent, space);
       }, intent, space);
@@ -807,6 +859,7 @@ function handleReview(args: string[]): void {
       emitted: "REVIEW_REQUESTED",
       stage: flags.stage,
       ...(retried ? { retry: "pending-request" } : {}),
+      ...(recovery ? { recovery } : {}),
     }));
     return;
   }
